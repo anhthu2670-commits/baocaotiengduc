@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Báo cáo Năng lực Học viên Tương tác</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- D3.js for bubble chart -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <!-- Google Fonts for typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1a2e; /* Nền xanh đậm */
+        }
+        .main-container {
+            background-color: #1a2a45;
+            border: 1px solid #c81e1e;
+        }
+        .filter-select {
+            background-color: #1a2a45;
+            border: 1px solid #c81e1e;
+            color: #f1f5f9;
+        }
+        .table-header {
+            background-color: #c81e1e; /* Màu đỏ chủ đạo */
+            color: #ffffff;
+        }
+        .student-row {
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+        }
+        .student-row:hover {
+            background-color: #2a3a55;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(200, 30, 30, 0.3);
+        }
+        /* Modal styles */
+        .modal {
+            transition: opacity 0.3s ease;
+        }
+        .modal-content {
+            transition: transform 0.3s ease;
+            border: 1px solid #c81e1e;
+        }
+        /* Scrollbar styles */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1a2a45;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c81e1e;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a81818;
+        }
+        /* D3 Tooltip */
+        .d3-tooltip {
+            position: absolute;
+            text-align: center;
+            padding: 8px;
+            font-size: 12px;
+            background: #f1f5f9;
+            color: #0d1a2e;
+            border: 1px solid #c81e1e;
+            border-radius: 8px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+    </style>
+</head>
+<body class="text-slate-100 p-4 sm:p-6 md:p-8">
+
+    <div class="main-container max-w-7xl mx-auto p-6 rounded-xl shadow-2xl shadow-red-900/20">
+
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-3xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-red-400 to-red-600">
+                BÁO CÁO NĂNG LỰC HỌC VIÊN
+            </h1>
+            <p class="text-slate-400 mt-2">Khóa TOPIK 2 - Phân tích chi tiết và trực quan</p>
+        </header>
+
+        <!-- Filters -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+            <select id="filter-lop" class="filter-select w-full p-2.5 rounded-lg focus:ring-2 focus:ring-red-500 focus:outline-none">
+                <option value="Tất cả">Lọc theo Lớp</option>
+                <option value="TOPIK A">Lớp TOPIK A</option>
+                <option value="TOPIK B">Lớp TOPIK B</option>
+                <option value="TOPIK C">Lớp TOPIK C</option>
+            </select>
+            <select id="filter-xeploai" class="filter-select w-full p-2.5 rounded-lg focus:ring-2 focus:ring-red-500 focus:outline-none">
+                <option value="Tất cả">Lọc theo Xếp loại</option>
+                <option value="Giỏi">Giỏi (>= 8.5)</option>
+                <option value="Khá">Khá (7.0 - 8.4)</option>
+                <option value="Trung bình">Trung bình (5.0 - 6.9)</option>
+                <option value="Cần cải thiện">Cần cải thiện (< 5.0)</option>
+            </select>
+            <select id="filter-kynang" class="filter-select w-full p-2.5 rounded-lg focus:ring-2 focus:ring-red-500 focus:outline-none">
+                <option value="Tất cả">Lọc theo Kỹ năng nổi bật</option>
+                <option value="Nghe">Nghe</option>
+                <option value="Nói">Nói</option>
+                <option value="Đọc">Đọc</option>
+                <option value="Viết">Viết</option>
+            </select>
+        </div>
+
+        <!-- Main Content: Table and Chart -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Student Table -->
+            <div class="lg:col-span-2 overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs uppercase table-header">
+                        <tr>
+                            <th scope="col" class="px-6 py-3 rounded-l-lg">Họ và Tên</th>
+                            <th scope="col" class="px-6 py-3">Lớp</th>
+                            <th scope="col" class="px-6 py-3 text-center">Điểm TB</th>
+                            <th scope="col" class="px-6 py-3 rounded-r-lg text-center">Xếp loại</th>
+                        </tr>
+                    </thead>
+                    <tbody id="student-table-body">
+                        <!-- Student rows will be injected here by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Bubble Chart -->
+            <div class="lg:col-span-1 min-h-[300px]">
+                <h3 class="font-bold text-lg mb-2 text-red-400">Biểu đồ Năng lực</h3>
+                <div id="bubble-chart" class="w-full h-full"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Detail Modal -->
+    <div id="student-modal" class="modal fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 z-50 opacity-0 pointer-events-none">
+        <div id="modal-content" class="modal-content bg-[#1a2a45] w-full max-w-2xl mx-auto rounded-2xl shadow-xl p-8 transform scale-95">
+            <!-- Modal Header -->
+            <div class="flex justify-between items-center mb-6">
+                <div>
+                    <h2 id="modal-student-name" class="text-2xl font-bold text-red-400"></h2>
+                    <p id="modal-student-class" class="text-slate-400"></p>
+                </div>
+                <button id="close-modal-btn" class="text-slate-400 hover:text-white transition-colors">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="space-y-6">
+                <!-- Detailed scores -->
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-4 text-center">
+                    <div><p class="font-bold text-xl text-white" id="modal-nghe"></p><p class="text-xs text-slate-400">NGHE</p></div>
+                    <div><p class="font-bold text-xl text-white" id="modal-noi"></p><p class="text-xs text-slate-400">NÓI</p></div>
+                    <div><p class="font-bold text-xl text-white" id="modal-doc"></p><p class="text-xs text-slate-400">ĐỌC</p></div>
+                    <div><p class="font-bold text-xl text-white" id="modal-viet"></p><p class="text-xs text-slate-400">VIẾT</p></div>
+                    <div><p class="font-bold text-xl text-white" id="modal-chuyencan"></p><p class="text-xs text-slate-400">CHUYÊN CẦN</p></div>
+                </div>
+
+                <!-- Evaluation sections -->
+                <div class="border-t border-red-800 pt-6 space-y-4">
+                    <div>
+                        <h4 class="font-semibold text-red-400 mb-2">Điểm mạnh</h4>
+                        <p id="modal-diemmanh" class="text-slate-300"></p>
+                    </div>
+                    <div>
+                        <h4 class="font-semibold text-red-400 mb-2">Điểm cần khắc phục</h4>
+                        <p id="modal-diemcanphuckhuc" class="text-slate-300"></p>
+                    </div>
+                     <div>
+                        <h4 class="font-semibold text-red-400 mb-2">Đề xuất phương án</h4>
+                        <p id="modal-dexuat" class="text-slate-300"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // --- DATA ---
+            const studentData = [
+                { id: 1, name: 'Nguyễn Văn An', class: 'TOPIK A', nghe: 8.0, noi: 7.5, doc: 8.5, viet: 7.0, chuyenCan: 9.0, diemTB: 7.9, xepLoai: 'Khá', diemManh: 'Có nền tảng đọc tốt, ngữ pháp vững, phát âm chuẩn.', diemYeu: 'Chưa chủ động trong các buổi thảo luận nhóm, phản xạ nói còn chậm.', deXuat: 'Tích cực tham gia hội thoại, luyện nói với bạn bè hoặc ghi âm để cải thiện sự tự tin và tốc độ phản xạ.' },
+                { id: 2, name: 'Trần Thị Bình', class: 'TOPIK A', nghe: 9.0, noi: 8.5, doc: 8.0, viet: 8.5, chuyenCan: 10.0, diemTB: 8.6, xepLoai: 'Giỏi', diemManh: 'Kỹ năng nghe và nói rất tốt, tự tin giao tiếp, vốn từ vựng phong phú.', diemYeu: 'Kỹ năng viết còn mắc một số lỗi nhỏ về ngữ pháp và cách dùng từ.', deXuat: 'Rèn luyện viết nhật ký hoặc các đoạn văn ngắn hàng ngày, chú ý sửa lỗi theo phản hồi của giáo viên.' },
+                { id: 3, name: 'Lê Văn Cường', class: 'TOPIK B', nghe: 6.5, noi: 7.0, doc: 6.0, viet: 6.5, chuyenCan: 8.0, diemTB: 6.6, xepLoai: 'Trung bình', diemManh: 'Tích cực tham gia phát biểu, không ngại sai, thái độ học tập tốt.', diemYeu: 'Vốn từ vựng và ngữ pháp còn hạn chế, ảnh hưởng lớn đến kỹ năng đọc và viết.', deXuat: 'Lập kế hoạch học 10-15 từ vựng mới mỗi ngày và ôn tập ngữ pháp cơ bản thường xuyên.' },
+                { id: 4, name: 'Phạm Thị Dung', class: 'TOPIK B', nghe: 8.5, noi: 9.0, doc: 9.0, viet: 8.5, chuyenCan: 10.0, diemTB: 8.8, xepLoai: 'Giỏi', diemManh: 'Học viên xuất sắc, đồng đều các kỹ năng. Luôn duy trì thái độ học tập tích cực, là tấm gương cho cả lớp.', diemYeu: 'Cần tiếp tục thử thách bản thân với các chủ đề khó và nâng cao hơn.', deXuat: 'Duy trì phong độ, đọc thêm báo, xem phim không phụ đề để nâng cao vốn từ và khả năng phản xạ.' },
+                { id: 5, name: 'Hoàng Văn Em', class: 'TOPIK A', nghe: 6.0, noi: 6.5, doc: 7.0, viet: 6.0, chuyenCan: 7.0, diemTB: 6.4, xepLoai: 'Trung bình', diemManh: 'Kỹ năng đọc khá, có khả năng nắm bắt ý chính của văn bản.', diemYeu: 'Còn rụt rè khi nói, phát âm chưa chuẩn và thiếu tự tin.', deXuat: 'Tăng cường luyện nói trước gương, ghi âm lại giọng nói của mình và tham gia các câu lạc bộ tiếng Hàn.' },
+                { id: 6, name: 'Vũ Thị Giang', class: 'TOPIK C', nghe: 9.5, noi: 9.0, doc: 9.5, viet: 9.0, chuyenCan: 10.0, diemTB: 9.3, xepLoai: 'Giỏi', diemManh: 'Nắm vững kiến thức, đặc biệt xuất sắc ở kỹ năng nghe và đọc. Khả năng tự học rất tốt.', diemYeu: 'Cần duy trì sự ổn định và tâm lý vững vàng cho kỳ thi sắp tới.', deXuat: 'Tập trung làm các bộ đề thi mẫu, quản lý thời gian làm bài hiệu quả.' },
+                { id: 7, name: 'Đỗ Văn Hùng', class: 'TOPIK C', nghe: 7.5, noi: 7.0, doc: 8.0, viet: 7.5, chuyenCan: 8.5, diemTB: 7.6, xepLoai: 'Khá', diemManh: 'Chăm chỉ, có tinh thần cầu tiến. Kỹ năng đọc và viết có sự tiến bộ rõ rệt.', diemYeu: 'Kỹ năng nghe còn hạn chế, chưa bắt kịp tốc độ của file nghe trong giáo trình.', deXuat: 'Luyện nghe thêm 15-20 phút mỗi ngày qua podcast, tin tức hoặc các video ngắn.' },
+            ];
+            
+            // --- DOM ELEMENTS ---
+            const tableBody = document.getElementById('student-table-body');
+            const modal = document.getElementById('student-modal');
+            const modalContent = document.getElementById('modal-content');
+            const closeModalBtn = document.getElementById('close-modal-btn');
+            const filterLop = document.getElementById('filter-lop');
+            const filterXepLoai = document.getElementById('filter-xeploai');
+            const filterKyNang = document.getElementById('filter-kynang');
+            const bubbleChartContainer = document.getElementById('bubble-chart');
+
+            // --- FUNCTIONS ---
+            
+            // Function to render the student table
+            function renderTable(data) {
+                tableBody.innerHTML = '';
+                if (data.length === 0) {
+                    tableBody.innerHTML = `<tr><td colspan="4" class="text-center py-8 text-slate-400">Không tìm thấy học viên nào.</td></tr>`;
+                    return;
+                }
+                data.forEach(student => {
+                    let xepLoaiColor = '';
+                    switch(student.xepLoai) {
+                        case 'Giỏi': xepLoaiColor = 'text-green-400'; break;
+                        case 'Khá': xepLoaiColor = 'text-blue-400'; break;
+                        case 'Trung bình': xepLoaiColor = 'text-yellow-400'; break;
+                        default: xepLoaiColor = 'text-red-400';
+                    }
+                    const row = `
+                        <tr class="student-row border-b border-slate-700" data-id="${student.id}">
+                            <td class="px-6 py-4 font-medium text-white">${student.name}</td>
+                            <td class="px-6 py-4">${student.class}</td>
+                            <td class="px-6 py-4 text-center">${student.diemTB.toFixed(1)}</td>
+                            <td class="px-6 py-4 text-center font-bold ${xepLoaiColor}">${student.xepLoai}</td>
+                        </tr>
+                    `;
+                    tableBody.innerHTML += row;
+                });
+
+                // Re-add event listeners for the new rows
+                document.querySelectorAll('.student-row').forEach(row => {
+                    row.addEventListener('click', () => {
+                        const studentId = parseInt(row.dataset.id);
+                        const student = studentData.find(s => s.id === studentId);
+                        showModal(student);
+                    });
+                });
+            }
+
+            // Function to render the bubble chart
+            function renderBubbleChart(data) {
+                bubbleChartContainer.innerHTML = '';
+                if (data.length === 0) return;
+
+                const width = bubbleChartContainer.clientWidth;
+                const height = width > 400 ? 400 : width; // Maintain aspect ratio
+                
+                const svg = d3.select("#bubble-chart")
+                    .append("svg")
+                    .attr("width", width)
+                    .attr("height", height)
+                    .append("g");
+
+                const color = d3.scaleOrdinal()
+                    .domain(["TOPIK A", "TOPIK B", "TOPIK C"])
+                    .range(["#ef4444", "#3b82f6", "#22c55e"]);
+
+                const size = d3.scaleLinear()
+                    .domain([0, 10]) // ChuyenCan score range
+                    .range([width * 0.05, width * 0.2]); // Bubble size range
+
+                const tooltip = d3.select("body").append("div")
+                    .attr("class", "d3-tooltip");
+
+                const node = svg.selectAll(".node")
+                    .data(data)
+                    .enter().append("g")
+                    .attr("class", "node")
+                    .style("cursor", "pointer")
+                    .on("mouseover", (event, d) => {
+                        tooltip.style("opacity", 1)
+                               .html(`${d.name}<br>Điểm TB: ${d.diemTB.toFixed(1)}`)
+                               .style("left", (event.pageX + 10) + "px")
+                               .style("top", (event.pageY - 28) + "px");
+                        d3.select(event.currentTarget).select("circle").attr("stroke", "white").attr("stroke-width", 2);
+                    })
+                    .on("mouseout", (event, d) => {
+                        tooltip.style("opacity", 0);
+                        d3.select(event.currentTarget).select("circle").attr("stroke", "none");
+                    })
+                    .on("click", (event, d) => {
+                        showModal(d);
+                    });
+                
+                node.append("circle")
+                    .attr("r", d => size(d.chuyenCan))
+                    .style("fill", d => color(d.class))
+                    .style("fill-opacity", 0.8)
+                    .attr("stroke", "none")
+                    .attr("stroke-width", 1);
+
+                const simulation = d3.forceSimulation(data)
+                    .force("center", d3.forceCenter(width / 2, height / 2))
+                    .force("charge", d3.forceManyBody().strength(0.1))
+                    .force("collide", d3.forceCollide().strength(0.2).radius(d => size(d.chuyenCan) + 3).iterations(1))
+                    .on("tick", () => {
+                        node.attr("transform", d => `translate(${d.x},${d.y})`);
+                    });
+            }
+            
+            // Function to show the modal with student details
+            function showModal(student) {
+                document.getElementById('modal-student-name').textContent = student.name;
+                document.getElementById('modal-student-class').textContent = student.class;
+                document.getElementById('modal-nghe').textContent = student.nghe.toFixed(1);
+                document.getElementById('modal-noi').textContent = student.noi.toFixed(1);
+                document.getElementById('modal-doc').textContent = student.doc.toFixed(1);
+                document.getElementById('modal-viet').textContent = student.viet.toFixed(1);
+                document.getElementById('modal-chuyencan').textContent = student.chuyenCan.toFixed(1);
+                document.getElementById('modal-diemmanh').textContent = student.diemManh;
+                document.getElementById('modal-diemcanphuckhuc').textContent = student.diemYeu;
+                document.getElementById('modal-dexuat').textContent = student.deXuat;
+                
+                modal.classList.remove('opacity-0', 'pointer-events-none');
+                modalContent.classList.remove('scale-95');
+            }
+
+            // Function to close the modal
+            function closeModal() {
+                modal.classList.add('opacity-0', 'pointer-events-none');
+                modalContent.classList.add('scale-95');
+            }
+
+            // Function to apply all filters
+            function applyFilters() {
+                const lopValue = filterLop.value;
+                const xepLoaiValue = filterXepLoai.value;
+                const kyNangValue = filterKyNang.value;
+
+                let filteredData = studentData;
+
+                // Filter by class
+                if (lopValue !== 'Tất cả') {
+                    filteredData = filteredData.filter(s => s.class === lopValue);
+                }
+
+                // Filter by rating
+                if (xepLoaiValue !== 'Tất cả') {
+                    filteredData = filteredData.filter(s => s.xepLoai === xepLoaiValue);
+                }
+                
+                // Filter by outstanding skill
+                if (kyNangValue !== 'Tất cả') {
+                    filteredData = filteredData.filter(s => {
+                        const scores = { 'Nghe': s.nghe, 'Nói': s.noi, 'Đọc': s.doc, 'Viết': s.viet };
+                        const maxScore = Math.max(...Object.values(scores));
+                        return scores[kyNangValue] === maxScore;
+                    });
+                }
+                
+                renderTable(filteredData);
+                renderBubbleChart(filteredData);
+            }
+
+            // --- EVENT LISTENERS ---
+            closeModalBtn.addEventListener('click', closeModal);
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    closeModal();
+                }
+            });
+            
+            [filterLop, filterXepLoai, filterKyNang].forEach(filter => {
+                filter.addEventListener('change', applyFilters);
+            });
+            
+            // Initial render on page load
+            applyFilters();
+            
+            // Re-render chart on window resize
+            window.addEventListener('resize', () => applyFilters());
+        });
+    </script>
+</body>
+</html>
